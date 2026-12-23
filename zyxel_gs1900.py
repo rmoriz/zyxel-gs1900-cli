@@ -28,7 +28,7 @@ import urllib.parse
 import urllib.request
 from html.parser import HTMLParser
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 
 PROG = "zyxel-gs1900"
 DEFAULT_USER = "admin"
@@ -60,6 +60,7 @@ class ToolError(Exception):
 
 
 # ---------- protocol helpers ----------
+
 
 def encode_password(pw):
     """GS1900 login scramble: 321-len(pw) chars, reversed password at every 5th
@@ -110,18 +111,17 @@ class Switch:
                 resp.close()
         except urllib.error.HTTPError as exc:
             raise ToolError(
-                "HTTP %s %s from %s on %s; check host and credentials"
-                % (exc.code, exc.reason, path, self.base_url)
-            )
+                "HTTP %s %s from %s on %s; check host and credentials" % (exc.code, exc.reason, path, self.base_url)
+            ) from exc
         except urllib.error.URLError as exc:
             raise ToolError(
                 "cannot reach %s (%s); check --host/--base-url and network"
                 % (self.base_url, getattr(exc, "reason", exc))
-            )
+            ) from exc
         except TimeoutError:
-            raise ToolError("timed out after %ss talking to %s" % (self.timeout, self.base_url))
+            raise ToolError("timed out after %ss talking to %s" % (self.timeout, self.base_url)) from None
         except OSError as exc:
-            raise ToolError("request to %s%s failed: %s" % (self.base_url, path, exc))
+            raise ToolError("request to %s%s failed: %s" % (self.base_url, path, exc)) from exc
 
     def _open(self, path, data=None):
         return self._open_raw(path, data).decode("utf-8", "replace")
@@ -154,9 +154,7 @@ class Switch:
             # The switch needs roughly 0.5s between authId and login_chk.
             for i in range(6):
                 time.sleep(0.7 if i == 0 else 0.8)
-                status = self.post(
-                    OPENER_PATH, {"authId": authid, "login_chk": "true"}
-                )
+                status = self.post(OPENER_PATH, {"authId": authid, "login_chk": "true"})
                 if "OK" in status or "FAIL" in status or "Not Auth" in status:
                     break
             if "OK" in status:
@@ -164,15 +162,13 @@ class Switch:
                 return
             if "FAIL" in status:
                 raise ToolError(
-                    "login failed for user '%s' on %s: switch rejected username/password"
-                    % (self.user, self.base_url)
+                    "login failed for user '%s' on %s: switch rejected username/password" % (self.user, self.base_url)
                 )
             last = status.strip().replace("\n", " ")[:60] or "empty response"
             time.sleep(1.0)
         raise ToolError(
             "login failed for user '%s' on %s: switch never returned OK (last: %r); "
-            "another web session may be active, or the password is wrong"
-            % (self.user, self.base_url, last)
+            "another web session may be active, or the password is wrong" % (self.user, self.base_url, last)
         )
 
 
@@ -184,10 +180,10 @@ def parse_env_file(path):
     """
     values = {}
     try:
-        with open(path, "r", encoding="utf-8-sig") as fh:
+        with open(path, encoding="utf-8-sig") as fh:
             lines = fh.readlines()
     except OSError as exc:
-        raise ToolError("cannot read env file %s: %s" % (path, exc))
+        raise ToolError("cannot read env file %s: %s" % (path, exc)) from exc
     for lineno, raw in enumerate(lines, 1):
         line = raw.strip()
         if not line or line.startswith("#"):
@@ -195,15 +191,11 @@ def parse_env_file(path):
         if line.startswith("export "):
             line = line[len("export ") :].lstrip()
         if "=" not in line:
-            raise ToolError(
-                "invalid env file %s line %d: expected KEY=VALUE" % (path, lineno)
-            )
+            raise ToolError("invalid env file %s line %d: expected KEY=VALUE" % (path, lineno))
         key, raw_value = line.split("=", 1)
         key = key.strip()
         if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key):
-            raise ToolError(
-                "invalid env file %s line %d: invalid key %r" % (path, lineno, key)
-            )
+            raise ToolError("invalid env file %s line %d: invalid key %r" % (path, lineno, key))
         raw_value = raw_value.strip()
         if raw_value[:1] in ("'", '"'):
             quote = raw_value[0]
@@ -214,11 +206,7 @@ def parse_env_file(path):
                 ch = raw_value[i]
                 if quote == '"' and ch == "\\" and i + 1 < len(raw_value):
                     nxt = raw_value[i + 1]
-                    out.append(
-                        {"n": "\n", "r": "\r", "t": "\t", "\\": "\\", '"': '"'}.get(
-                            nxt, nxt
-                        )
-                    )
+                    out.append({"n": "\n", "r": "\r", "t": "\t", "\\": "\\", '"': '"'}.get(nxt, nxt))
                     i += 2
                     continue
                 if ch == quote:
@@ -228,16 +216,10 @@ def parse_env_file(path):
                 out.append(ch)
                 i += 1
             if not closed:
-                raise ToolError(
-                    "invalid env file %s line %d: unterminated quoted value"
-                    % (path, lineno)
-                )
+                raise ToolError("invalid env file %s line %d: unterminated quoted value" % (path, lineno))
             rest = raw_value[i:].strip()
             if rest and not rest.startswith("#"):
-                raise ToolError(
-                    "invalid env file %s line %d: unexpected text after quoted value"
-                    % (path, lineno)
-                )
+                raise ToolError("invalid env file %s line %d: unexpected text after quoted value" % (path, lineno))
             value = "".join(out)
         else:
             value = re.split(r"\s+#", raw_value, maxsplit=1)[0].strip()
@@ -280,17 +262,15 @@ def resolve_password(args):
             pw = sys.stdin.read()
         else:
             try:
-                with open(path, "r", encoding="utf-8") as fh:
+                with open(path, encoding="utf-8") as fh:
                     pw = fh.read()
             except OSError as exc:
-                raise ToolError("cannot read password file %s: %s" % (path, exc))
+                raise ToolError("cannot read password file %s: %s" % (path, exc)) from exc
         pw = pw.rstrip("\r\n")
     else:
         env = os.environ.get("ZYXEL_PASSWORD")
         if env is None:
-            raise ToolError(
-                "no password: pass --password-file PATH, set ZYXEL_PASSWORD_FILE, or set ZYXEL_PASSWORD"
-            )
+            raise ToolError("no password: pass --password-file PATH, set ZYXEL_PASSWORD_FILE, or set ZYXEL_PASSWORD")
         pw = env
     if not pw:
         raise ToolError("password is empty; check the password file or environment variable")
@@ -307,8 +287,8 @@ def resolve_timeout(args):
         return 15
     try:
         timeout = int(value)
-    except (TypeError, ValueError):
-        raise ToolError("timeout must be an integer number of seconds")
+    except TypeError, ValueError:
+        raise ToolError("timeout must be an integer number of seconds") from None
     if timeout <= 0:
         raise ToolError("timeout must be greater than 0")
     return timeout
@@ -319,21 +299,16 @@ def make_switch(args):
     if not base:
         host = getattr(args, "host", None) or os.environ.get("ZYXEL_HOST")
         if not host:
-            raise ToolError(
-                "no switch host: pass --host IP_OR_HOSTNAME or set ZYXEL_HOST"
-            )
-        if host.startswith("http://") or host.startswith("https://"):
-            host = host.rstrip("/")
-        else:
-            host = "https://" + host
-        base = host
-    if not (base.startswith("https://") or base.startswith("http://")):
+            raise ToolError("no switch host: pass --host IP_OR_HOSTNAME or set ZYXEL_HOST")
+        base = host.rstrip("/") if host.startswith(("http://", "https://")) else "https://" + host
+    if not base.startswith(("https://", "http://")):
         raise ToolError("--base-url must start with https:// or http://")
     user = getattr(args, "user", None) or os.environ.get("ZYXEL_USER") or DEFAULT_USER
     return Switch(base, user, resolve_password(args), resolve_timeout(args))
 
 
 # ---------- HTML parsing ----------
+
 
 class _InputCollector(HTMLParser):
     def __init__(self):
@@ -344,9 +319,8 @@ class _InputCollector(HTMLParser):
         if tag.lower() != "input":
             return
         item = {}
-        for key, value in attrs:
-            key = key.lower()
-            item[key] = True if value is None else value
+        for attr_name, value in attrs:
+            item[attr_name.lower()] = True if value is None else value
         self.inputs.append(item)
 
 
@@ -444,6 +418,7 @@ def fetch_vlans(sw):
 
 # ---------- port pages ----------
 
+
 def parse_ports_page(page):
     rows = []
     for tr in re.finditer(r"<tr\b[^>]*>(.*?)</tr\s*>", page, re.I | re.S):
@@ -499,20 +474,21 @@ def parse_port_edit_page(page):
             saw_descp = True
             value = item.get("value", "")
             values["name"] = value if isinstance(value, str) else ""
-        elif name in ("state", "speed", "duplex", "fc"):
-            if str(item.get("type", "")).lower() == "radio" and "checked" in item:
-                value = item.get("value")
-                if isinstance(value, str) and value.isdigit():
-                    values[name] = int(value)
+        elif (
+            name in ("state", "speed", "duplex", "fc")
+            and str(item.get("type", "")).lower() == "radio"
+            and "checked" in item
+        ):
+            value = item.get("value")
+            if isinstance(value, str) and value.isdigit():
+                values[name] = int(value)
     if (
         not token
         or port is None
         or not saw_descp
         or any(values[key] is None for key in ("state", "speed", "duplex", "fc"))
     ):
-        raise ToolError(
-            "could not parse the port edit form (the page layout may have changed)"
-        )
+        raise ToolError("could not parse the port edit form (the page layout may have changed)")
     values["port"] = port
     values["token"] = token
     return values
@@ -527,14 +503,12 @@ def fetch_port_edit(sw, port):
     )
     data = parse_port_edit_page(response)
     if data["port"] != port:
-        raise ToolError(
-            "switch returned the edit form for port %d instead of port %d"
-            % (data["port"], port)
-        )
+        raise ToolError("switch returned the edit form for port %d instead of port %d" % (data["port"], port))
     return data
 
 
 # ---------- interface / port specs ----------
+
 
 def interface_name(index):
     if 0 <= index < 24:
@@ -551,20 +525,14 @@ def _parse_port_token(token):
         num = int(match.group(1))
         if 1 <= num <= 24:
             return ("port", num)
-        raise ToolError(
-            "invalid port '%s': physical ports are 1-24; use lag1-lag8 for LAG interfaces"
-            % token
-        )
+        raise ToolError("invalid port '%s': physical ports are 1-24; use lag1-lag8 for LAG interfaces" % token)
     match = re.fullmatch(r"(?:lag|l)(\d+)", token)
     if match:
         num = int(match.group(1))
         if 1 <= num <= 8:
             return ("lag", num)
         raise ToolError("invalid LAG '%s': LAGs are lag1-lag8" % token)
-    raise ToolError(
-        "invalid interface '%s'; use port numbers 1-24, lag1-lag8, or ranges like 1-4,lag1-lag2"
-        % token
-    )
+    raise ToolError("invalid interface '%s'; use port numbers 1-24, lag1-lag8, or ranges like 1-4,lag1-lag2" % token)
 
 
 def parse_port_specs(specs):
@@ -610,7 +578,7 @@ def vlan_id_arg(text):
     try:
         value = int(text, 10)
     except ValueError:
-        raise argparse.ArgumentTypeError("VLAN ID must be an integer 1-4094")
+        raise argparse.ArgumentTypeError("VLAN ID must be an integer 1-4094") from None
     if not 1 <= value <= 4094:
         raise argparse.ArgumentTypeError("VLAN ID must be between 1 and 4094")
     return value
@@ -630,15 +598,14 @@ def validate_port_name(name):
     if name is None:
         raise ToolError("port name must not be None")
     if len(name) > 32:
-        raise ToolError(
-            "port name is %d characters; the switch allows at most 32" % len(name)
-        )
+        raise ToolError("port name is %d characters; the switch allows at most 32" % len(name))
     if any(ord(ch) < 32 or ord(ch) == 127 for ch in name):
         raise ToolError("port name must not contain control characters or newlines")
     return name
 
 
 # ---------- mutating workflows ----------
+
 
 def do_vlan_add(args):
     name = validate_name(args.name)
@@ -651,8 +618,8 @@ def do_vlan_add(args):
             % (OPENER_PATH, vid, name)
         )
         print(
-            "  3. read VLAN table; GS1900 appends the VID to the add name, so if the name is not exactly %r POST cmd=1287 to rename VLAN %d to it"
-            % (name, vid)
+            "  3. read VLAN table; GS1900 appends the VID to the add name, so if the name is "
+            "not exactly %r POST cmd=1287 to rename VLAN %d to it" % (name, vid)
         )
         print("  4. read VLAN table again and require the exact name %r" % name)
         print("Run again with --apply to perform these changes.")
@@ -683,9 +650,7 @@ def do_vlan_add(args):
     row = next((r for r in after if r["vid"] == vid), None)
     if row is None:
         detail = strip_html_text(response)[:200]
-        raise ToolError(
-            "switch did not create VLAN %d (response: %r)" % (vid, detail)
-        )
+        raise ToolError("switch did not create VLAN %d (response: %r)" % (vid, detail))
     created_name = row["name"]
     if created_name != name:
         rename_vlan_request(sw, vid, name)
@@ -695,8 +660,7 @@ def do_vlan_add(args):
             actual = None if row is None else row["name"]
             raise ToolError(
                 "VLAN %d was created but rename to %r failed (switch now reports %r); "
-                "retry with: vlan-rename %d --name %r --apply"
-                % (vid, name, actual, vid, name)
+                "retry with: vlan-rename %d --name %r --apply" % (vid, name, actual, vid, name)
             )
         print(
             "added VLAN %d name %r (add first created %r, then renamed to exact name); verified by reading back"
@@ -780,9 +744,7 @@ def do_vlan_delete(args):
     sw.get(OPENER_PATH + "?cmd=1289&_del=%d" % vid)
     after = fetch_vlans(sw)
     if any(r["vid"] == vid for r in after):
-        raise ToolError(
-            "delete of VLAN %d did not remove it; check the switch with: vlans" % vid
-        )
+        raise ToolError("delete of VLAN %d did not remove it; check the switch with: vlans" % vid)
     print("deleted VLAN %d (name %r); verified by reading back" % (vid, old_name))
 
 
@@ -806,16 +768,10 @@ def do_vlan_members(args):
         }
         print(json.dumps(data, indent=2))
         return
-    print(
-        "VLAN %d memberships (0=Excluded, 1=Forbidden, 2=Tagged, 3=Untagged)"
-        % args.vid
-    )
+    print("VLAN %d memberships (0=Excluded, 1=Forbidden, 2=Tagged, 3=Untagged)" % args.vid)
     for idx in range(32):
         code = current[idx]
-        print(
-            "%s\t%s\t%d"
-            % (interface_name(idx), STATE_NAMES.get(code, "Unknown"), code)
-        )
+        print("%s\t%s\t%d" % (interface_name(idx), STATE_NAMES.get(code, "Unknown"), code))
 
 
 def do_vlan_set_members(args):
@@ -834,36 +790,27 @@ def do_vlan_set_members(args):
     for flag, indexes, code in groups:
         for idx in indexes:
             if idx in explicit:
-                raise ToolError(
-                    "%s appears in both %s and %s"
-                    % (interface_name(idx), explicit[idx][0], flag)
-                )
+                raise ToolError("%s appears in both %s and %s" % (interface_name(idx), explicit[idx][0], flag))
             explicit[idx] = (flag, code)
     rest_mode = "forbidden" if args.forbidden_rest else ("excluded" if args.excluded_rest else "preserve")
     if not explicit and rest_mode == "preserve":
         raise ToolError(
-            "nothing to do: pass --tagged/--untagged/--excluded/--forbidden "
-            "or --forbidden-rest/--excluded-rest"
+            "nothing to do: pass --tagged/--untagged/--excluded/--forbidden or --forbidden-rest/--excluded-rest"
         )
 
     if not args.apply:
         print("VLAN %d membership plan (dry-run; no requests sent):" % vid)
         for flag, indexes, code in groups:
             if indexes:
-                print(
-                    "  %s: %s -> %s(%d)"
-                    % (flag[2:], format_indexes(indexes), STATE_NAMES[code], code)
-                )
+                print("  %s: %s -> %s(%d)" % (flag[2:], format_indexes(indexes), STATE_NAMES[code], code))
         if rest_mode == "preserve":
             print("  rest: preserved as currently configured")
         else:
-            print(
-                "  rest: %s(%d) for every interface not listed above"
-                % (STATE_NAMES[0 if rest_mode == "excluded" else 1], 0 if rest_mode == "excluded" else 1)
-            )
+            rest_code = 0 if rest_mode == "excluded" else 1
+            print("  rest: %s(%d) for every interface not listed above" % (STATE_NAMES[rest_code], rest_code))
         print(
-            "  on --apply: read current memberships from cmd=1293&vid=%d, merge, POST cmd=1294 only if changed, then read back and verify all 32 states"
-            % vid
+            "  on --apply: read current memberships from cmd=1293&vid=%d, merge, "
+            "POST cmd=1294 only if changed, then read back and verify all 32 states" % vid
         )
         print("Run again with --apply to perform these changes.")
         return
@@ -889,9 +836,7 @@ def do_vlan_set_members(args):
         print("VLAN %d memberships unchanged; nothing sent" % vid)
         return
     write_membership_update(sw, vid, token, desired, modes)
-    changes = [
-        (idx, current[idx], desired[idx]) for idx in range(32) if current[idx] != desired[idx]
-    ]
+    changes = [(idx, current[idx], desired[idx]) for idx in range(32) if current[idx] != desired[idx]]
     print("VLAN %d memberships updated and verified by readback:" % vid)
     for idx, old, new in changes:
         print(
@@ -920,9 +865,7 @@ def write_membership_update(sw, vid, token, desired, modes):
     sw.post(OPENER_PATH, fields)
     check_page = sw.get(OPENER_PATH + "?cmd=1293&vid=%d" % vid)
     _tok2, actual, _modes2 = parse_membership_page(check_page)
-    mismatches = [
-        (idx, desired[idx], actual[idx]) for idx in range(32) if desired[idx] != actual[idx]
-    ]
+    mismatches = [(idx, desired[idx], actual[idx]) for idx in range(32) if desired[idx] != actual[idx]]
     if mismatches:
         detail = "; ".join(
             "%s expected %s(%d) got %s(%d)"
@@ -937,8 +880,7 @@ def write_membership_update(sw, vid, token, desired, modes):
         )
         raise ToolError(
             "readback mismatch after updating VLAN %d (%d interface(s)): %s; "
-            "inspect with: vlan-members %d"
-            % (vid, len(mismatches), detail, vid)
+            "inspect with: vlan-members %d" % (vid, len(mismatches), detail, vid)
         )
 
 
@@ -951,9 +893,7 @@ def do_port_tag(args):
     if not args.apply:
         print("port-tag plan (dry-run; no requests sent):")
         print("  %s on VLAN %d -> Tagged(2)" % (interface_name(idx), vid))
-        print(
-            "  keeps all other VLAN memberships and leaves the port's untagged VLAN/PVID untouched"
-        )
+        print("  keeps all other VLAN memberships and leaves the port's untagged VLAN/PVID untouched")
         print(
             "  on --apply: require VLAN %d exists, read cmd=1293&vid=%d, POST cmd=1294 and verify all 32 states"
             % (vid, vid)
@@ -964,29 +904,18 @@ def do_port_tag(args):
     sw.login()
     vlans = fetch_vlans(sw)
     if not any(row["vid"] == vid for row in vlans):
-        raise ToolError(
-            "VLAN %d does not exist; create it first with: vlan-add %d --name NAME --apply"
-            % (vid, vid)
-        )
+        raise ToolError("VLAN %d does not exist; create it first with: vlan-add %d --name NAME --apply" % (vid, vid))
     page = sw.get(OPENER_PATH + "?cmd=1293&vid=%d" % vid)
     token, current, modes = parse_membership_page(page)
     if not token:
-        raise ToolError(
-            "could not find hidden XSSID form token on the VLAN membership page"
-        )
+        raise ToolError("could not find hidden XSSID form token on the VLAN membership page")
     if current[idx] == 2:
-        print(
-            "%s on VLAN %d is already Tagged(2); nothing sent"
-            % (interface_name(idx), vid)
-        )
+        print("%s on VLAN %d is already Tagged(2); nothing sent" % (interface_name(idx), vid))
         return
     desired = dict(current)
     desired[idx] = 2
     write_membership_update(sw, vid, token, desired, modes)
-    print(
-        "%s on VLAN %d updated and verified by readback:"
-        % (interface_name(idx), vid)
-    )
+    print("%s on VLAN %d updated and verified by readback:" % (interface_name(idx), vid))
     print(
         "  %s: %s(%d) -> %s(2)"
         % (
@@ -1017,8 +946,7 @@ def do_config_save(args):
     if not args.apply:
         print("config-save plan (dry-run; no requests sent):")
         print(
-            "  GET %s?cmd=6 -- the switch's top-bar Save action persists running-config to startup-config"
-            % OPENER_PATH
+            "  GET %s?cmd=6 -- the switch's top-bar Save action persists running-config to startup-config" % OPENER_PATH
         )
         print("  Note: cmd=6 is a side-effecting GET with no XSSID token.")
         if args.backup:
@@ -1034,9 +962,7 @@ def do_config_save(args):
     response = sw.get(OPENER_PATH + "?cmd=6")
     if "saved" not in response.lower() and "save" not in response.lower():
         detail = strip_html_text(response)[:200]
-        raise ToolError(
-            "switch did not confirm configuration save (response: %r)" % detail
-        )
+        raise ToolError("switch did not confirm configuration save (response: %r)" % detail)
     print(
         "configuration saved: the switch confirmed it persisted running-config to startup-config via GET cmd=6 "
         "(startup-config content cannot be read back through this API)"
@@ -1064,27 +990,19 @@ def download_config(sw, kind):
             "sysSubmit": "Apply",
         },
     )
-    match = re.search(
-        r"""window\.location\.href\s*=\s*["']([^"']+)["']""", response, re.I
-    )
+    match = re.search(r"""window\.location\.href\s*=\s*["']([^"']+)["']""", response, re.I)
     if not match:
         if response.lstrip().startswith("!"):
             return response.encode("utf-8")
         detail = strip_html_text(response)[:200]
-        raise ToolError(
-            "switch did not return a download path for %s configuration (response: %r)"
-            % (kind, detail)
-        )
+        raise ToolError("switch did not return a download path for %s configuration (response: %r)" % (kind, detail))
     path = match.group(1).strip()
     if not path.startswith("/"):
         raise ToolError("switch returned an unexpected download path %r" % path)
     data = sw.get_bytes(path)
     head = data.lstrip()[:200].lower()
-    if head.startswith(b"<!doctype") or head.startswith(b"<html") or b"<html" in head:
-        raise ToolError(
-            "switch returned HTML instead of %s configuration; the download link may have expired"
-            % kind
-        )
+    if head.startswith((b"<!doctype", b"<html")) or b"<html" in head:
+        raise ToolError("switch returned HTML instead of %s configuration; the download link may have expired" % kind)
     return data
 
 
@@ -1099,11 +1017,8 @@ def do_config_download(args):
         with open(args.output, "wb") as fh:
             fh.write(data)
     except OSError as exc:
-        raise ToolError("cannot write %s: %s" % (args.output, exc))
-    print(
-        "downloaded %s configuration (%d bytes) to %s"
-        % (args.type, len(data), args.output)
-    )
+        raise ToolError("cannot write %s: %s" % (args.output, exc)) from exc
+    print("downloaded %s configuration (%d bytes) to %s" % (args.type, len(data), args.output))
 
 
 def _port_value_text(field, value):
@@ -1155,8 +1070,7 @@ def do_port_config(args):
         overrides["fc"] = PORT_FLOW_MAP[args.flow_control]
     if not overrides:
         raise ToolError(
-            "no port settings to change: pass --name, --enable/--disable/--state, "
-            "--speed, --duplex or --flow-control"
+            "no port settings to change: pass --name, --enable/--disable/--state, --speed, --duplex or --flow-control"
         )
     fields = [
         ("name", "name"),
@@ -1166,9 +1080,7 @@ def do_port_config(args):
         ("fc", "flow-control"),
     ]
     if not args.apply:
-        print(
-            "port %d configuration plan (dry-run; no requests sent):" % args.port
-        )
+        print("port %d configuration plan (dry-run; no requests sent):" % args.port)
         for field, label in fields:
             if field in overrides:
                 print("  %s -> %s" % (label, _port_value_text(field, overrides[field])))
@@ -1216,10 +1128,7 @@ def do_port_config(args):
             )
             for key in mismatches
         )
-        raise ToolError(
-            "readback mismatch after configuring port %d: %s; inspect with: ports"
-            % (args.port, detail)
-        )
+        raise ToolError("readback mismatch after configuring port %d: %s; inspect with: ports" % (args.port, detail))
     print("port %d configuration updated and verified by readback:" % args.port)
     for field, label in fields:
         if before[field] != desired[field]:
@@ -1234,6 +1143,7 @@ def do_port_config(args):
 
 
 # ---------- self test ----------
+
 
 def run_selftest(_args):
     def check(cond, message):
@@ -1276,15 +1186,10 @@ def run_selftest(_args):
 
     parts = ['<input type="hidden" name="XSSID" value="TOKEN">']
     for idx in range(32):
-        parts.append(
-            '<input type="hidden" name="vlanMode_%d" value="0">' % idx
-        )
+        parts.append('<input type="hidden" name="vlanMode_%d" value="0">' % idx)
         for val in range(4):
             checked = " checked" if val == (idx % 4) else ""
-            parts.append(
-                '<input type="radio" name="membership_%d" value="%d"%s>'
-                % (idx, val, checked)
-            )
+            parts.append('<input type="radio" name="membership_%d" value="%d"%s>' % (idx, val, checked))
     token, current, modes = parse_membership_page("".join(parts))
     check(token == "TOKEN", "membership XSSID parsing")
     check(len(current) == 32 and current[0] == 0 and current[3] == 3, "membership parsing")
@@ -1320,12 +1225,13 @@ def run_selftest(_args):
                 "--no-env-file",
                 "--base-url",
                 "http://127.0.0.1:9",
-            ]
-            + command,
+                *command,
+            ],
             capture_output=True,
             text=True,
             timeout=15,
             env=env,
+            check=False,
         )
         check(
             proc.returncode == 0 and "dry-run" in proc.stdout.lower(),
@@ -1336,6 +1242,7 @@ def run_selftest(_args):
 
 
 # ---------- CLI ----------
+
 
 def add_connection_args(parser, suppress_defaults=False):
     def d(value):
@@ -1360,7 +1267,10 @@ def add_connection_args(parser, suppress_defaults=False):
     parser.add_argument(
         "--password-file",
         default=d(None),
-        help="file containing the password (else env/.env ZYXEL_PASSWORD_FILE, then env/.env ZYXEL_PASSWORD; '-' reads stdin)",
+        help=(
+            "file containing the password (else env/.env ZYXEL_PASSWORD_FILE, "
+            "then env/.env ZYXEL_PASSWORD; '-' reads stdin)"
+        ),
     )
     parser.add_argument(
         "--timeout",
@@ -1461,7 +1371,8 @@ Examples:
   zyxel-gs1900 --env-file ~/.config/zyxel.env vlans --json
   zyxel-gs1900 --host 192.0.2.10 --password-file ~/.switch.pw vlans --json
   zyxel-gs1900 --host 192.0.2.10 ports --json
-  zyxel-gs1900 --host 192.0.2.10 port-config 5 --name TEST --disable --speed 100m --duplex full --flow-control enable --apply
+  zyxel-gs1900 --host 192.0.2.10 port-config 5 --name TEST --disable --speed 100m \
+    --duplex full --flow-control enable --apply
   zyxel-gs1900 --host 192.0.2.10 vlan-members 20
   zyxel-gs1900 --host 192.0.2.10 vlan-add 20 --name IOT --apply
   zyxel-gs1900 --host 192.0.2.10 vlan-rename 20 --name IOT-2 --apply
@@ -1770,9 +1681,7 @@ def main(argv=None):
         parser.print_help()
         return 2
     try:
-        load_env_file(
-            getattr(args, "env_file", None), getattr(args, "no_env_file", False)
-        )
+        load_env_file(getattr(args, "env_file", None), getattr(args, "no_env_file", False))
         args.func(args)
     except ToolError as exc:
         print("%s: %s" % (PROG, exc), file=sys.stderr)

@@ -266,10 +266,16 @@ The GS1900 web UI has a few quirks that this tool handles:
 ## Development
 
 ```sh
-make check        # unit tests + fake-switch integration tests + builtin selftest
+make check        # lint/format + unit tests + fake-switch integration tests + selftest
+make lint         # ruff check and ruff format --check
 make test         # python3 -m unittest discover -s tests -v
 make build        # python3 -m build (if build is installed)
 ```
+
+Install the development tool with `python -m pip install -e ".[dev]"` (or run
+`make lint RUFF="uvx ruff"` without installing it). Ruff is configured in
+`pyproject.toml`; it lints and format-checks the Python sources and tests, and
+CI runs both checks alongside the Python 3.15 test jobs.
 
 The integration tests start an in-memory fake GS1900 web UI on `127.0.0.1` and
 exercise login, VLAN read/add/rename, membership read-modify-write and

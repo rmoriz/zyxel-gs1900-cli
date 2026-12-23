@@ -28,6 +28,9 @@ classifiers = [
 ]
 dependencies = []
 
+[project.optional-dependencies]
+dev = ["ruff==0.17.8"]
+
 [project.urls]
 Homepage = "https://github.com/rmoriz/zyxel-gs1900-cli"
 Repository = "https://github.com/rmoriz/zyxel-gs1900-cli"
@@ -41,3 +44,15 @@ py-modules = ["zyxel_gs1900"]
 
 [tool.setuptools.dynamic]
 version = { attr = "zyxel_gs1900.__version__" }
+
+[tool.ruff]
+target-version = "py315"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "SIM", "PIE", "RUF", "PLW", "UP"]
+# The project deliberately uses %-formatting for compatibility with its style.
+ignore = ["UP031"]
+
+[tool.ruff.format]
+quote-style = "preserve"

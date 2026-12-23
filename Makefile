@@ -1,4 +1,6 @@
-.PHONY: test selftest check build
+.PHONY: test selftest lint check build
+
+RUFF ?= ruff
 
 test:
 	python3 -m unittest discover -s tests -v
@@ -6,7 +8,11 @@ test:
 selftest:
 	python3 zyxel_gs1900.py selftest
 
-check: test selftest
+lint:
+	$(RUFF) check .
+	$(RUFF) format --check .
+
+check: lint test selftest
 
 build:
 	python3 -m build

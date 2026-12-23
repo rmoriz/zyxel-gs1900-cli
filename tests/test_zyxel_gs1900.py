@@ -32,8 +32,7 @@ def vlan_table_html(vlans):
         rows.append(
             "<tr><td class=\"font-4\" ><div align=center>\n%d\n</div></td>"
             "<td class=\"font-4\" ><div align=center>\n%s\n</div></td>"
-            "<td class=\"font-4\" ><div align=center>\n%s\n</div></td></tr>"
-            % (vid, info["name"], info["type"])
+            "<td class=\"font-4\" ><div align=center>\n%s\n</div></td></tr>" % (vid, info["name"], info["type"])
         )
     return "<table>%s</table>" % "".join(rows)
 
@@ -42,14 +41,10 @@ def membership_html(vid, membership):
     parts = [
         '<html><body><form method="post" action="/cgi-bin/dispatcher.cgi">',
         '<input type="hidden" name="XSSID" value="TOKEN-MEMBERS">',
-        '<select id="vid" name="vid"><option value="%d" selected>%d</option></select>'
-        % (vid, vid),
+        '<select id="vid" name="vid"><option value="%d" selected>%d</option></select>' % (vid, vid),
     ]
     for idx in range(32):
-        parts.append(
-            '<input type="hidden" id="vlanMode_%d" name="vlanMode_%d" value="0">'
-            % (idx, idx)
-        )
+        parts.append('<input type="hidden" id="vlanMode_%d" name="vlanMode_%d" value="0">' % (idx, idx))
         for val in range(4):
             checked = " checked" if membership[idx] == val else ""
             parts.append(
@@ -74,24 +69,17 @@ def ports_table_html(ports):
             '<td class="font-4" width="35"><div align=center>'
             '<input type="checkbox" name="port" value="%d"></div></td>' % num,
             '<td class="font-4" ><div align=center>\n%d\n</div></td>' % num,
-            '<td class="font-4" ><div align=center>\n%s\n</div></td>'
-            % html.escape(port["name"]),
-            '<td class="font-4" ><div align=center>\n%s\n</div></td>'
-            % STATE_UI[port["state"]],
-            '<td class="font-4" ><div align=center>\n%s\n</div></td>'
-            % port.get("link", "Down"),
-            '<td class="font-4" ><div align=center>\n%s\n</div></td>'
-            % SPEED_UI[port["speed"]],
-            '<td class="font-4" ><div align=center>\n%s\n</div></td>'
-            % DUPLEX_UI[port["duplex"]],
-            '<td class="font-4" ><div align=center>\n%s\n</div></td>'
-            % STATE_UI[port["fc"]],
+            '<td class="font-4" ><div align=center>\n%s\n</div></td>' % html.escape(port["name"]),
+            '<td class="font-4" ><div align=center>\n%s\n</div></td>' % STATE_UI[port["state"]],
+            '<td class="font-4" ><div align=center>\n%s\n</div></td>' % port.get("link", "Down"),
+            '<td class="font-4" ><div align=center>\n%s\n</div></td>' % SPEED_UI[port["speed"]],
+            '<td class="font-4" ><div align=center>\n%s\n</div></td>' % DUPLEX_UI[port["duplex"]],
+            '<td class="font-4" ><div align=center>\n%s\n</div></td>' % STATE_UI[port["fc"]],
         ]
         rows.append("<tr>%s</tr>" % "".join(cells))
     return (
         '<form><input type="hidden" name="XSSID" value="TOKEN-PORTLIST">'
-        '<input type="hidden" name="cmd" value="769"><table>%s</table></form>'
-        % "".join(rows)
+        '<input type="hidden" name="cmd" value="769"><table>%s</table></form>' % "".join(rows)
     )
 
 
@@ -109,9 +97,7 @@ def port_edit_html(port, data):
     ):
         for val in values:
             checked = " checked" if data[name] == val else ""
-            parts.append(
-                '<input type="radio" name="%s" value="%d"%s>' % (name, val, checked)
-            )
+            parts.append('<input type="radio" name="%s" value="%d"%s>' % (name, val, checked))
     parts.append('<input type="hidden" name="cmd" value="770"></form>')
     return "".join(parts)
 
@@ -261,17 +247,14 @@ class FakeSwitchServer:
                     self._send(404, "not found")
                     return
                 length = int(self.headers.get("Content-Length", "0"))
-                form = urllib.parse.parse_qs(
-                    self.rfile.read(length).decode("utf-8"), keep_blank_values=True
-                )
+                form = urllib.parse.parse_qs(self.rfile.read(length).decode("utf-8"), keep_blank_values=True)
                 flat = {k: v[0] for k, v in form.items()}
                 with fake.lock:
                     fake.requests.append(("POST", flat.get("cmd", flat.get("login", "")), flat))
                 if "login" in flat:
                     ok = (
                         flat.get("username") == "admin"
-                        and decode_password(flat.get("password", ""), len(fake.password))
-                        == fake.password
+                        and decode_password(flat.get("password", ""), len(fake.password)) == fake.password
                     )
                     self._send(200, "AUTH-1" if ok else "FAIL")
                     return
@@ -313,9 +296,7 @@ class FakeSwitchServer:
                     self._send(200, "<html>ok</html>")
                 elif cmd == "1294":
                     vid = int(flat["vid"])
-                    fake.membership[vid] = [
-                        int(flat["membership_%d" % idx]) for idx in range(32)
-                    ]
+                    fake.membership[vid] = [int(flat["membership_%d" % idx]) for idx in range(32)]
                     self._send(200, "<html>ok</html>")
                 elif cmd == "5899":
                     fake.copies.append((int(flat["srcFile"]), int(flat["dstFile"])))
@@ -353,12 +334,13 @@ def run_cli(args, env=None, timeout=20, cwd=None):
     if env:
         full_env.update(env)
     return subprocess.run(
-        [sys.executable, SCRIPT] + args,
+        [sys.executable, SCRIPT, *args],
         capture_output=True,
         text=True,
         timeout=timeout,
         env=full_env,
         cwd=cwd,
+        check=False,
     )
 
 
@@ -411,9 +393,7 @@ class UnitTests(unittest.TestCase):
 
     def test_parse_ports_and_edit_pages(self):
         rows = zg.parse_ports_page(
-            ports_table_html(
-                {5: {"name": "Rambo", "state": 1, "speed": 0, "duplex": 0, "fc": 0}}
-            )
+            ports_table_html({5: {"name": "Rambo", "state": 1, "speed": 0, "duplex": 0, "fc": 0}})
         )
         self.assertEqual(
             rows,
@@ -438,14 +418,10 @@ class UnitTests(unittest.TestCase):
         self.assertEqual(edit["port"], 5)
         self.assertEqual(edit["token"], "TOKEN-PORTEDIT")
         self.assertEqual(edit["name"], "Rambo")
-        self.assertEqual(
-            (edit["state"], edit["speed"], edit["duplex"], edit["fc"]), (1, 2, 1, 1)
-        )
+        self.assertEqual((edit["state"], edit["speed"], edit["duplex"], edit["fc"]), (1, 2, 1, 1))
 
     def test_parse_vlans(self):
-        page = vlan_table_html(
-            {20: {"name": "IOT", "type": "Static"}, 1001: {"name": "HOSTEX1001", "type": "Static"}}
-        )
+        page = vlan_table_html({20: {"name": "IOT", "type": "Static"}, 1001: {"name": "HOSTEX1001", "type": "Static"}})
         self.assertEqual(
             zg.parse_vlans(page),
             [
@@ -470,7 +446,7 @@ class UnitTests(unittest.TestCase):
     def test_version_and_help(self):
         proc = run_cli(["--version"])
         self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertEqual(proc.stdout.strip(), "zyxel-gs1900 1.0.0")
+        self.assertEqual(proc.stdout.strip(), "zyxel-gs1900 %s" % zg.__version__)
         proc = run_cli(["--help"])
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("usage:", proc.stdout.lower())
@@ -488,7 +464,7 @@ class UnitTests(unittest.TestCase):
             ["config-save", "--backup"],
         ]
         for case in cases:
-            proc = run_cli(["--base-url", "http://127.0.0.1:9"] + case)
+            proc = run_cli(["--base-url", "http://127.0.0.1:9", *case])
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertIn("dry-run", proc.stdout.lower(), case)
 
@@ -522,10 +498,10 @@ class UnitTests(unittest.TestCase):
                 zg.parse_env_file(bad)
 
     def test_missing_host_and_password_errors(self):
-        proc = run_cli(["vlans"])
+        proc = run_cli(["--no-env-file", "vlans"])
         self.assertEqual(proc.returncode, 1)
         self.assertIn("no switch host", proc.stderr)
-        proc = run_cli(["--host", "127.0.0.1", "vlans"])
+        proc = run_cli(["--no-env-file", "--host", "127.0.0.1", "vlans"])
         self.assertEqual(proc.returncode, 1)
         self.assertIn("no password", proc.stderr)
 
@@ -576,7 +552,7 @@ class IntegrationTests(unittest.TestCase):
         self.assertEqual(self.fake.vlans[2000]["name"], "MUC-INTERNAL")
         self.assertEqual(self.fake.membership[2000], [0] * 32)
 
-        proc = run_cli(self.common + ["vlan-add", "2000", "--name", "OTHER", "--apply"])
+        proc = run_cli([*self.common, "vlan-add", "2000", "--name", "OTHER", "--apply"])
         self.assertEqual(proc.returncode, 1)
         self.assertIn("already exists", proc.stderr)
         self.assertEqual(self.fake.vlans[2000]["name"], "MUC-INTERNAL")
@@ -610,9 +586,7 @@ class IntegrationTests(unittest.TestCase):
             expected[port - 1] = 2
         self.assertEqual(self.fake.membership[2000], expected)
 
-        writes_before = sum(
-            1 for req in self.fake.requests if req[0] == "POST" and req[1] == "1294"
-        )
+        writes_before = sum(1 for req in self.fake.requests if req[0] == "POST" and req[1] == "1294")
         proc = self.run_ok(
             [
                 "vlan-set-members",
@@ -624,9 +598,7 @@ class IntegrationTests(unittest.TestCase):
             ]
         )
         self.assertIn("unchanged; nothing sent", proc.stdout)
-        writes_after = sum(
-            1 for req in self.fake.requests if req[0] == "POST" and req[1] == "1294"
-        )
+        writes_after = sum(1 for req in self.fake.requests if req[0] == "POST" and req[1] == "1294")
         self.assertEqual(writes_after, writes_before)
 
     def test_vlan_members_json(self):
@@ -648,11 +620,11 @@ class IntegrationTests(unittest.TestCase):
         self.assertNotIn(3333, self.fake.vlans)
         self.assertNotIn(3333, self.fake.membership)
 
-        proc = run_cli(self.common + ["vlan-delete", "3333", "--apply"])
+        proc = run_cli([*self.common, "vlan-delete", "3333", "--apply"])
         self.assertEqual(proc.returncode, 1)
         self.assertIn("does not exist", proc.stderr)
 
-        proc = run_cli(self.common + ["vlan-delete", "1", "--apply"])
+        proc = run_cli([*self.common, "vlan-delete", "1", "--apply"])
         self.assertEqual(proc.returncode, 1)
         self.assertIn("default VLAN 1", proc.stderr)
         self.assertIn(1, self.fake.vlans)
@@ -671,18 +643,14 @@ class IntegrationTests(unittest.TestCase):
         )
         self.assertEqual(self.fake.membership[1], vlan1_before)
 
-        writes_before = sum(
-            1 for req in self.fake.requests if req[0] == "POST" and req[1] == "1294"
-        )
+        writes_before = sum(1 for req in self.fake.requests if req[0] == "POST" and req[1] == "1294")
         proc = self.run_ok(["port-tag", "port5", "2000", "--apply"])
         self.assertIn("already Tagged(2); nothing sent", proc.stdout)
-        writes_after = sum(
-            1 for req in self.fake.requests if req[0] == "POST" and req[1] == "1294"
-        )
+        writes_after = sum(1 for req in self.fake.requests if req[0] == "POST" and req[1] == "1294")
         self.assertEqual(writes_after, writes_before)
 
     def test_port_tag_requires_existing_vlan_and_single_interface(self):
-        proc = run_cli(self.common + ["port-tag", "5", "2999", "--apply"])
+        proc = run_cli([*self.common, "port-tag", "5", "2999", "--apply"])
         self.assertEqual(proc.returncode, 1)
         self.assertIn("does not exist", proc.stderr)
 
@@ -712,9 +680,7 @@ class IntegrationTests(unittest.TestCase):
         )
 
     def test_port_config_updates_and_preserves_other_fields(self):
-        original_ports = {
-            num: dict(data) for num, data in self.fake.ports.items()
-        }
+        original_ports = {num: dict(data) for num, data in self.fake.ports.items()}
         proc = self.run_ok(
             [
                 "port-config",
@@ -779,7 +745,7 @@ class IntegrationTests(unittest.TestCase):
         self.assertEqual(self.fake.ports[5], original_ports[5])
 
     def test_port_config_requires_options(self):
-        proc = run_cli(self.common + ["port-config", "5", "--apply"])
+        proc = run_cli([*self.common, "port-config", "5", "--apply"])
         self.assertEqual(proc.returncode, 1)
         self.assertIn("no port settings to change", proc.stderr)
 
@@ -802,17 +768,12 @@ class IntegrationTests(unittest.TestCase):
             )
             self.assertEqual(proc.returncode, 0, proc.stderr)
             rows = json.loads(proc.stdout)
-            self.assertIn(
-                {"vid": 1001, "name": "HOSTEX1001", "type": "Static"}, rows
-            )
+            self.assertIn({"vid": 1001, "name": "HOSTEX1001", "type": "Static"}, rows)
 
     def test_env_file_option_and_zyxel_env_file_var(self):
         env_path = os.path.join(self.tmp.name, "custom.env")
         with open(env_path, "w", encoding="utf-8") as fh:
-            fh.write(
-                "ZYXEL_BASE_URL=%s\nZYXEL_PASSWORD_FILE=%s\n"
-                % (self.fake.base_url, self.pwfile)
-            )
+            fh.write("ZYXEL_BASE_URL=%s\nZYXEL_PASSWORD_FILE=%s\n" % (self.fake.base_url, self.pwfile))
         for args in (
             ["--env-file", env_path, "vlans", "--json"],
             ["vlans", "--env-file", env_path, "--json"],
@@ -865,16 +826,14 @@ class IntegrationTests(unittest.TestCase):
         self.assertEqual(self.fake.copies, [(1, 3)])
 
     def test_config_download_stdout_default_running(self):
-        proc = run_cli(self.common + ["config-download"])
+        proc = run_cli([*self.common, "config-download"])
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual(proc.stdout.encode(), self.fake.configs["running"])
 
     def test_config_download_types_to_file(self):
         for kind in ("startup", "backup"):
             out = os.path.join(self.tmp.name, "%s.cfg" % kind)
-            proc = self.run_ok(
-                ["config-download", "--type", kind, "--output", out]
-            )
+            proc = self.run_ok(["config-download", "--type", kind, "--output", out])
             self.assertIn("downloaded %s configuration" % kind, proc.stdout)
             with open(out, "rb") as fh:
                 self.assertEqual(fh.read(), self.fake.configs[kind])

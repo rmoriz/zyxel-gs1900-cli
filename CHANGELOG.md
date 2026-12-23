@@ -4,6 +4,18 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.0.1] - 2026-12-23
+
+### Added
+
+- Ruff configuration (`pyproject.toml`), `make lint` target and a CI lint/format
+  job for Python 3.15.
+
+### Fixed
+
+- Missing-host/password test no longer picks up a developer's local `.env`.
+- Explicit exception chaining and other lint/format cleanups.
+
 ## [1.0.0] - 2026-12-23
 
 ### Added

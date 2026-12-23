@@ -21,7 +21,9 @@ save/download/backup.
 
 ```sh
 make test          # python3 -m unittest discover -s tests -v
-make check         # tests + built-in selftest
+make lint          # ruff check + ruff format --check
+make check         # lint + tests + built-in selftest
+make check RUFF="uvx ruff"  # without installing ruff
 python3 zyxel_gs1900.py selftest
 python3 zyxel_gs1900.py --help
 python3 zyxel_gs1900.py --version
@@ -145,6 +147,9 @@ When adding a command or option:
     `--password-file` / env / `.env`.
 - CI runs on Ubuntu with Python **3.15** only (`ci.yml` has no version matrix);
   keep it that way unless asked.
+- Ruff lint/format checks are configured in `pyproject.toml` and run in CI;
+  `UP031` is ignored because the codebase intentionally uses `%` formatting.
+  Run `make check RUFF="uvx ruff"` if `ruff` is not installed globally.
 
 ## Style
 
