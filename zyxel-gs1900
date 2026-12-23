@@ -1,0 +1,8 @@
+#!/usr/bin/env python3
+"""Standalone launcher for running from a git checkout without installation."""
+import sys
+
+from zyxel_gs1900 import main
+
+if __name__ == "__main__":
+    sys.exit(main())

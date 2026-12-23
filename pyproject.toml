@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "zyxel-gs1900-cli"
+dynamic = ["version"]
+description = "Manage VLANs, memberships, configuration and backups on Zyxel GS1900 switches via their HTTPS web UI"
+readme = "README.md"
+requires-python = ">=3.15"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+  { name = "Roland Moriz", email = "roland@moriz.de" },
+]
+keywords = ["zyxel", "gs1900", "switch", "vlan", "network", "cli"]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Environment :: Console",
+  "Intended Audience :: System Administrators",
+  "Natural Language :: English",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.15",
+  "Topic :: System :: Networking",
+  "Topic :: System :: Systems Administration",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/rmoriz/zyxel-gs1900-cli"
+Repository = "https://github.com/rmoriz/zyxel-gs1900-cli"
+Issues = "https://github.com/rmoriz/zyxel-gs1900-cli/issues"
+
+[project.scripts]
+zyxel-gs1900 = "zyxel_gs1900:main"
+
+[tool.setuptools]
+py-modules = ["zyxel_gs1900"]
+
+[tool.setuptools.dynamic]
+version = { attr = "zyxel_gs1900.__version__" }
